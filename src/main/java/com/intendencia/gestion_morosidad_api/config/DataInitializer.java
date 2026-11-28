@@ -17,6 +17,7 @@ public class DataInitializer {
     // La clave local conocida debe cambiarse en el primer ingreso, pero no vence: una base de desarrollo
     // puede quedar días sin usarse y no debe perder el acceso al administrador.
     static final Instant CAMBIO_SIN_VENCIMIENTO = Instant.parse("9999-12-31T23:59:59Z");
+    static final String PERFILES_DESARROLLO = "local | dev";
 
     @Bean
     CommandLineRunner initAdmin(
@@ -31,12 +32,17 @@ public class DataInitializer {
             if (usuarioRepository.count() == 0) {
 
                 String password = passwordInicial;
-                boolean claveConocida = password.isEmpty() && !ambiente.matchesProfiles("prod");
+                // La clave conocida solo se usa con un perfil de desarrollo declarado explícitamente:
+                // un jar arrancado sin perfil en un servidor expuesto no debe crear admin/admin123.
+                boolean perfilDesarrollo = ambiente.matchesProfiles(PERFILES_DESARROLLO)
+                        && !ambiente.matchesProfiles("prod");
+                boolean claveConocida = password.isEmpty() && perfilDesarrollo;
                 if (claveConocida) {
                     password = "admin123";
                 } else {
                     if (password.isEmpty()) {
-                        throw new IllegalStateException("Definí ADMIN_BOOTSTRAP_PASSWORD para crear el administrador inicial.");
+                        throw new IllegalStateException("Definí ADMIN_BOOTSTRAP_PASSWORD para crear el administrador "
+                                + "inicial, o arrancá con el perfil local para usar la cuenta de prueba.");
                     }
                     PoliticaPassword.validarNueva(password);
                 }

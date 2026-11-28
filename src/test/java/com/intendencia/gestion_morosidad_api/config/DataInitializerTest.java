@@ -19,8 +19,14 @@ class DataInitializerTest {
     private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
     private final PasswordEncoder encoder = spy(new BCryptPasswordEncoder());
 
+    private static MockEnvironment conPerfil(String... perfiles) {
+        var ambiente = new MockEnvironment();
+        ambiente.setActiveProfiles(perfiles);
+        return ambiente;
+    }
+
     private void arrancar() throws Exception {
-        new DataInitializer().initAdmin(usuarios, encoder, new MockEnvironment(), "").run();
+        new DataInitializer().initAdmin(usuarios, encoder, conPerfil("local"), "").run();
     }
 
     @Test
@@ -100,6 +106,28 @@ class DataInitializerTest {
         assertThat(encoder.matches(configurada, admin.getValue().getPassword())).isTrue();
         assertThat(encoder.matches("admin123", admin.getValue().getPassword())).isFalse();
         assertThat(admin.getValue().requiereCambioPassword()).isFalse();
+    }
+
+    @Test
+    void elPerfilDevTambienCreaLaCuentaDePrueba() throws Exception {
+        when(usuarios.count()).thenReturn(0L);
+        new DataInitializer().initAdmin(usuarios, encoder, conPerfil("dev"), "").run();
+
+        var admin = ArgumentCaptor.forClass(Usuario.class);
+        verify(usuarios).save(admin.capture());
+        assertThat(encoder.matches("admin123", admin.getValue().getPassword())).isTrue();
+    }
+
+    @Test
+    void sinPerfilDeDesarrolloNoCreaLaClaveConocida() {
+        when(usuarios.count()).thenReturn(0L);
+        var initializer = new DataInitializer();
+        // Sin perfil, con uno desconocido o combinando local con prod: nunca admin/admin123.
+        for (var ambiente : java.util.List.of(new MockEnvironment(), conPerfil("qa"), conPerfil("local", "prod"))) {
+            assertThatThrownBy(() -> initializer.initAdmin(usuarios, encoder, ambiente, "").run())
+                    .isInstanceOf(IllegalStateException.class).hasMessageContaining("ADMIN_BOOTSTRAP_PASSWORD");
+        }
+        verify(usuarios, never()).save(any());
     }
 
     @Test

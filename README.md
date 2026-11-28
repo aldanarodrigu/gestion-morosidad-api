@@ -119,7 +119,8 @@ a partir del token y exige la contraseña actual.
 En **Configuración → Usuarios**, la contraseña temporal aparece una vez para entregarla por un
 canal seguro. El servidor guarda su hash y los logs identifican las operaciones por ID de usuario.
 
-Para el primer arranque con el perfil `prod` y una base vacía, definí `ADMIN_BOOTSTRAP_PASSWORD`.
+Para el primer arranque con una base vacía, definí `ADMIN_BOOTSTRAP_PASSWORD`. Es obligatoria salvo con
+el perfil `local` o `dev` (y sin `prod`): sin ella ni esos perfiles, la API no arranca.
 Después de crear la cuenta inicial, podés retirar la variable. Si reutilizás una base donde la cuenta
 local conserva su contraseña de prueba, cambiala antes de exponer el sistema.
 
@@ -153,7 +154,9 @@ memoria y lo guarda en **una sola transacción** (si algo falla no queda nada a 
 ### Cómo ejecutarla
 
 Usá un usuario con rol Administrador. En desarrollo, `admin` / `admin123` es la cuenta local
-de prueba que se crea si la tabla de usuarios está vacía y no se configuró una clave inicial.
+de prueba que se crea si la tabla de usuarios está vacía, no se configuró una clave inicial y la API
+arrancó con el perfil `local` o `dev` (`./mvnw spring-boot:run -Dspring-boot.run.profiles=local`).
+Sin perfil no se crea: así un jar levantado sin perfil en un servidor no queda con una clave conocida.
 Esa clave es conocida, así que hay que cambiarla en el primer ingreso (`PUT /api/auth/me/password`);
 hasta entonces solo responden `/api/auth/me` y el cambio de contraseña. No vence.
 En producción usá la contraseña configurada o la de tu cuenta existente:
