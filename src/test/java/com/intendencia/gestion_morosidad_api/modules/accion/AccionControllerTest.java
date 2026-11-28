@@ -52,7 +52,7 @@ class AccionControllerTest {
     @ValueSource(booleans = {false, true})
     void administradorGuardaElEstadoSinModificarNombre(boolean activo) throws Exception {
         Accion a = accion(); a.setActivo(!activo);
-        when(repository.findById(1L)).thenReturn(Optional.of(a));
+        when(repository.bloquearPorId(1L)).thenReturn(Optional.of(a));
         when(repository.save(a)).thenReturn(a);
         mvc.perform(put("/api/acciones/1").with(user("admin").roles("ADMINISTRADOR"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"activo\":" + activo + "}"))
@@ -71,6 +71,9 @@ class AccionControllerTest {
         mvc.perform(post("/api/acciones").with(user("operador").roles(rol))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"Nueva\",\"segmentoId\":1}"))
                 .andExpect(status().isForbidden());
+        mvc.perform(put("/api/acciones/1/datos").with(user("operador").roles(rol))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"Editada\",\"segmentoId\":1}"))
+                .andExpect(status().isForbidden());
         mvc.perform(delete("/api/acciones/1").with(user("operador").roles(rol)))
                 .andExpect(status().isForbidden());
         verifyNoInteractions(repository);
@@ -80,6 +83,15 @@ class AccionControllerTest {
         mvc.perform(get("/api/acciones")).andExpect(status().isUnauthorized());
         mvc.perform(put("/api/acciones/1").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"activo\":false}")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(repository);
+    }
+
+    @Test void editarRequiereNombreYSegmento() throws Exception {
+        mvc.perform(put("/api/acciones/1/datos").with(user("admin").roles("ADMINISTRADOR"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\" \",\"segmentoId\":0}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.nombre").exists())
+                .andExpect(jsonPath("$.errores.segmentoId").exists());
         verifyNoInteractions(repository);
     }
 

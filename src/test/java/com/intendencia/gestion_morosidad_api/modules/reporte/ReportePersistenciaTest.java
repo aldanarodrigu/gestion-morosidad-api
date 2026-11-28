@@ -7,6 +7,8 @@ import com.intendencia.gestion_morosidad_api.modules.deuda.entity.*;
 import com.intendencia.gestion_morosidad_api.modules.deuda.repository.DeudaRepository;
 import com.intendencia.gestion_morosidad_api.modules.segmento.repository.SegmentoMoraRepository;
 import com.intendencia.gestion_morosidad_api.shared.enums.OrigenDatos;
+import com.intendencia.gestion_morosidad_api.modules.gestion.ResultadoGestion;
+import com.intendencia.gestion_morosidad_api.shared.exception.ReglaNegocioException;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -88,6 +90,33 @@ class ReportePersistenciaTest {
   em.flush(); var r=service.consultar(null,null,null);
   assertEquals(35,r.totales().padrones());assertEquals(0,new BigDecimal("730.30").compareTo(r.totales().importe()));
  }
+ @Test void resumeGestionesHistoricasPorRespuestaOrigenYFechaInclusiva() {
+  var fecha = LocalDate.of(2026, 11, 20);
+  var accionId = jdbc.queryForObject(
+    "INSERT INTO acciones(nombre, activo) VALUES ('Acción histórica de prueba', false) RETURNING id",
+    Long.class);
+  String insertar = """
+    INSERT INTO gestiones(fecha, resultado, deuda_id, accion_id)
+    SELECT ?, ?, d.id, ? FROM deuda d JOIN padrones p ON p.id = d.padron_id
+    WHERE p.cm = ? AND p.origen = ?
+    """;
+  jdbc.update(insertar, fecha.atStartOfDay(), "RESPONDIO", accionId, "1", "INTENDENCIA");
+  jdbc.update(insertar, fecha.atTime(23, 59), "RESPONDIO", accionId, "5", "INTENDENCIA");
+  jdbc.update(insertar, fecha.atTime(14, 0), "NO_RESPONDIO", accionId, "1", "INTENDENCIA");
+  jdbc.update(insertar, fecha.plusDays(1).atStartOfDay(), "RESPONDIO", accionId, "1", "INTENDENCIA");
+  jdbc.update(insertar, fecha.atTime(10, 0), "RESPONDIO", accionId, "1", "SUCIVE");
+
+  var filtradas = service.consultarGestiones(OrigenDatos.INTENDENCIA, fecha, fecha);
+  assertEquals(List.of(
+    new ConteoGestion(accionId, "Acción histórica de prueba", ResultadoGestion.RESPONDIO, 2),
+    new ConteoGestion(accionId, "Acción histórica de prueba", ResultadoGestion.NO_RESPONDIO, 1)
+  ), filtradas);
+  assertEquals(5, service.consultarGestiones(null, null, null).stream()
+    .mapToLong(ConteoGestion::cantidad).sum());
+  assertThrows(ReglaNegocioException.class,
+    () -> service.consultarGestiones(null, fecha, fecha.minusDays(1)));
+ }
+
  @Test void evolucionaPorOrigenSinDuplicarCobrosNiConfundirCierresAusentesConCero() {
   var hoy = LocalDate.now(clock);
   var finMesAnterior = YearMonth.from(hoy).minusMonths(1).atEndOfMonth();

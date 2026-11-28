@@ -1,5 +1,6 @@
 package com.intendencia.gestion_morosidad_api.modules.reporte;
 import com.intendencia.gestion_morosidad_api.shared.enums.OrigenDatos;
+import com.intendencia.gestion_morosidad_api.shared.exception.ReglaNegocioException;
 import java.time.*;
 import java.io.*;
 import java.util.*;
@@ -19,6 +20,13 @@ public class ReporteService {
     public ReporteCartera consultar(OrigenDatos origen,String tipoPadron,Long segmento) {
         return repository.consultar(origen,tipoPadron,segmento,LocalDateTime.now(clock));
     }
+    public List<ConteoGestion> consultarGestiones(OrigenDatos origen, LocalDate desde, LocalDate hasta) {
+        if (desde != null && hasta != null && hasta.isBefore(desde)) {
+            throw new ReglaNegocioException("La fecha hasta debe ser igual o posterior a la fecha desde.");
+        }
+        return repository.consultarGestiones(origen, desde, hasta);
+    }
+
     public byte[] exportar(OrigenDatos origen,String tipoPadron,Long segmento) throws IOException {
         var r=consultar(origen,tipoPadron,segmento);
         try(var wb=new XSSFWorkbook();var out=new ByteArrayOutputStream()) {

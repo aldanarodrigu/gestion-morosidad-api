@@ -148,6 +148,7 @@ class MatrizPermisosTest {
             new Endpoint("GET", "/api/contribuyentes/{cm}/deudas", TODOS),
             new Endpoint("GET", "/api/convenios", TODOS),
             new Endpoint("GET", "/api/reportes/cartera", TODOS),
+            new Endpoint("GET", "/api/reportes/gestiones", TODOS),
             new Endpoint("GET", "/api/reportes/cartera/exportar", EnumSet.of(Rol.ANALISTA)),
             new Endpoint("GET", "/api/capturas-cartera", TODOS),
             new Endpoint("GET", "/api/capturas-cartera/{id}", TODOS),
@@ -176,6 +177,8 @@ class MatrizPermisosTest {
                     {"nombre":"Nueva accion","segmentoId":1}"""),
             new Endpoint("PUT", "/api/acciones/{id}", ADMIN, """
                     {"activo":false}"""),
+            new Endpoint("PUT", "/api/acciones/{id}/datos", ADMIN, """
+                    {"nombre":"Accion actualizada","segmentoId":1}"""),
             new Endpoint("DELETE", "/api/acciones/{id}", ADMIN),
             new Endpoint("GET", "/api/tributos", TODOS),
             new Endpoint("GET", "/api/tributos/paginados", TODOS),

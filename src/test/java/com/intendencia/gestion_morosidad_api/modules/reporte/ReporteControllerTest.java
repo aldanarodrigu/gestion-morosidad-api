@@ -12,7 +12,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
-import java.time.LocalDateTime;
+import java.time.LocalDate;
+import com.intendencia.gestion_morosidad_api.modules.gestion.ResultadoGestion;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -30,6 +31,29 @@ class ReporteControllerTest {
   verify(service).consultar(com.intendencia.gestion_morosidad_api.shared.enums.OrigenDatos.SUCIVE,"PAT",3L);
 
  }
+ @Test void consultaGestionesPorOrigenYFecha() throws Exception {
+  var origen = com.intendencia.gestion_morosidad_api.shared.enums.OrigenDatos.SUCIVE;
+  var desde = LocalDate.of(2026, 11, 1);
+  var hasta = LocalDate.of(2026, 11, 30);
+  when(service.consultarGestiones(origen, desde, hasta)).thenReturn(List.of(
+   new ConteoGestion(1L, "Llamada", ResultadoGestion.RESPONDIO, 2)
+  ));
+
+  mvc.perform(get("/api/reportes/gestiones").with(user("ana").roles("ANALISTA"))
+    .param("origen", "SUCIVE").param("desde", "2026-11-01").param("hasta", "2026-11-30"))
+   .andExpect(status().isOk())
+   .andExpect(jsonPath("$[0].accionNombre").value("Llamada"))
+   .andExpect(jsonPath("$[0].respuesta").value("RESPONDIO"))
+   .andExpect(jsonPath("$[0].cantidad").value(2));
+ }
+
+ @Test void exigeAutenticacionParaConsultarGestionesYRechazaFechasInvalidas() throws Exception {
+  mvc.perform(get("/api/reportes/gestiones")).andExpect(status().isUnauthorized());
+  mvc.perform(get("/api/reportes/gestiones").with(user("ana").roles("ANALISTA"))
+    .param("desde", "2026-11-31")).andExpect(status().isBadRequest());
+  verifyNoInteractions(service);
+ }
+
  @Test void exigeAutenticacion() throws Exception {mvc.perform(get("/api/reportes/cartera")).andExpect(status().isUnauthorized());mvc.perform(get("/api/reportes/cartera/exportar")).andExpect(status().isUnauthorized());verifyNoInteractions(service);}
  @Test void rechazaOrigenInvalido() throws Exception {mvc.perform(get("/api/reportes/cartera").with(user("a").roles("ANALISTA")).param("origen","OTRO")).andExpect(status().isBadRequest());verifyNoInteractions(service);}
 

@@ -136,6 +136,50 @@ class AccionAdministracionTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.activo").value(true));
     }
 
+    @Test void editaNombreYSegmentoConservandoEstadoEHistorial() throws Exception {
+        Long id = crearPorApi("QA Llamada");
+        Long nuevoSegmento = segmentos.findAllByOrderByOrdenAsc().get(1).getId();
+        registrarGestion(id);
+        mvc.perform(put("/api/acciones/" + id).with(user("admin").roles("ADMINISTRADOR"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"activo\":false}"))
+                .andExpect(status().isOk());
+
+        var operador = user("admin").roles("ADMINISTRADOR");
+        String contenido = "{\"nombre\":\"  QA Llamada de seguimiento  \",\"segmentoId\":" + nuevoSegmento + "}";
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(put("/api/acciones/" + id + "/datos").with(operador)
+                            .contentType(MediaType.APPLICATION_JSON).content(contenido))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value(id))
+                    .andExpect(jsonPath("$.nombre").value("QA Llamada de seguimiento"))
+                    .andExpect(jsonPath("$.activo").value(false))
+                    .andExpect(jsonPath("$.segmentos[0].id").value(nuevoSegmento));
+        }
+        assertThat(acciones.findById(id).orElseThrow().getNombre()).isEqualTo("QA Llamada de seguimiento");
+        assertThat(jdbc.queryForList("SELECT segmento_id FROM acciones_segmentos WHERE accion_id = ?", Long.class, id))
+                .containsExactly(nuevoSegmento);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM gestiones WHERE accion_id = ?", Long.class, id))
+                .isEqualTo(1);
+    }
+
+    @Test void rechazaEditarConDuplicadoOSegmentoInexistenteSinCambiarDatos() throws Exception {
+        Long id = crearPorApi("QA Carta original");
+        crearPorApi("QA Carta duplicada");
+
+        mvc.perform(put("/api/acciones/" + id + "/datos").with(user("admin").roles("ADMINISTRADOR"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\" qa carta duplicada \",\"segmentoId\":" + segmentoId() + "}"))
+                .andExpect(status().isConflict());
+        mvc.perform(put("/api/acciones/" + id + "/datos").with(user("admin").roles("ADMINISTRADOR"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"QA Nombre cambiado\",\"segmentoId\":99999999}"))
+                .andExpect(status().isNotFound());
+
+        assertThat(acciones.findById(id).orElseThrow().getNombre()).isEqualTo("QA Carta original");
+        assertThat(jdbc.queryForList("SELECT segmento_id FROM acciones_segmentos WHERE accion_id = ?", Long.class, id))
+                .containsExactly(segmentoId());
+    }
+
     @Test void eliminaAccionSinGestionesJuntoConSuVinculoAlSegmento() throws Exception {
         Long id = crearPorApi("QA Borrable");
 

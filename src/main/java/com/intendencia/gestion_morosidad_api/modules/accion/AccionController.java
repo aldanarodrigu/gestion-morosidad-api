@@ -55,6 +55,12 @@ public class AccionController {
         );
     }
 
+    @PutMapping("/{id}/datos")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    public AccionResponse editarDatos(@PathVariable Long id, @Valid @RequestBody AccionRequest request) {
+        return accionService.editarDatos(id, request);
+    }
+
     // DELETE /api/acciones/{id}
     @PreAuthorize("hasRole('ADMINISTRADOR')")
     @DeleteMapping("/{id}")

@@ -17,6 +17,7 @@ import com.intendencia.gestion_morosidad_api.modules.accion_segmento.AccionSegme
 import com.intendencia.gestion_morosidad_api.modules.accion_segmento.AccionSegmentoRepository;
 import com.intendencia.gestion_morosidad_api.modules.segmento.repository.SegmentoMoraRepository;
 import com.intendencia.gestion_morosidad_api.modules.segmento.dto.SegmentoMoraResponse;
+import com.intendencia.gestion_morosidad_api.modules.segmento.entity.SegmentoMora;
 
 @Service
 @RequiredArgsConstructor
@@ -52,8 +53,7 @@ public class AccionService {
     @Transactional
     public AccionResponse createAccion(AccionRequest request) {
 
-        var segmento = segmentoMoraRepository.findById(request.segmentoId())
-                .orElseThrow(() -> new RecursoNoEncontradoException("No existe el segmento de mora indicado"));
+        var segmento = buscarSegmento(request.segmentoId());
         String nombre = request.nombre().trim();
         if (accionRepository.existsByNombreIgnoreCase(nombre)) {
             throw new RecursoYaExisteException(
@@ -66,10 +66,7 @@ public class AccionService {
         accion.setActivo(true);
 
         Accion accionGuardada = accionRepository.save(accion);
-        AccionSegmento vinculo = new AccionSegmento();
-        vinculo.setAccion(accionGuardada);
-        vinculo.setSegmentoMora(segmento);
-        accionSegmentoRepository.save(vinculo);
+        vincular(accionGuardada, segmento);
         return new AccionResponse(accionGuardada.getId(), accionGuardada.getNombre(),
                 accionGuardada.getActivo(), List.of(SegmentoMoraResponse.de(segmento)));
     }
@@ -79,10 +76,7 @@ public class AccionService {
             Long id,
             AccionUpdateRequest request) {
 
-        Accion accion = accionRepository.findById(id)
-                .orElseThrow(() -> new RecursoNoEncontradoException(
-                        "No se encontró la acción con id: " + id
-                ));
+        Accion accion = buscarParaModificar(id);
 
         accion.setActivo(request.activo());
 
@@ -90,12 +84,30 @@ public class AccionService {
     }
 
     @Transactional
+    public AccionResponse editarDatos(Long id, AccionRequest request) {
+        var accion = buscarParaModificar(id);
+        var segmento = buscarSegmento(request.segmentoId());
+        String nombre = request.nombre().trim();
+        if (accionRepository.existsByNombreIgnoreCaseAndIdNot(nombre, id)) {
+            throw new RecursoYaExisteException("Ya existe una acción con el nombre: " + nombre);
+        }
+
+        var vinculos = accionSegmentoRepository.findByAccion_Id(id);
+        var otrosSegmentos = vinculos.stream()
+                .filter(v -> !segmento.getId().equals(v.getSegmentoMora().getId()))
+                .toList();
+        accionSegmentoRepository.deleteAll(otrosSegmentos);
+        if (otrosSegmentos.size() == vinculos.size()) {
+            vincular(accion, segmento);
+        }
+        accion.setNombre(nombre);
+        return new AccionResponse(id, nombre, accion.getActivo(), List.of(SegmentoMoraResponse.de(segmento)));
+    }
+
+    @Transactional
     public void deleteAccion(Long id) {
 
-        Accion accion = accionRepository.findById(id)
-                .orElseThrow(() -> new RecursoNoEncontradoException(
-                        "No se encontró la acción con id: " + id
-                ));
+        Accion accion = buscarParaModificar(id);
 
         // Las gestiones registradas son historial: la acción se desactiva en lugar de borrarse.
         if (gestionRepository.existsByAccion_Id(id)) {
@@ -104,6 +116,23 @@ public class AccionService {
         }
         accionSegmentoRepository.deleteAll(accionSegmentoRepository.findByAccion_Id(id));
         accionRepository.delete(accion);
+    }
+
+    private Accion buscarParaModificar(Long id) {
+        return accionRepository.bloquearPorId(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("No se encontró la acción con id: " + id));
+    }
+
+    private SegmentoMora buscarSegmento(Long id) {
+        return segmentoMoraRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("No existe el segmento de mora indicado"));
+    }
+
+    private void vincular(Accion accion, SegmentoMora segmento) {
+        var vinculo = new AccionSegmento();
+        vinculo.setAccion(accion);
+        vinculo.setSegmentoMora(segmento);
+        accionSegmentoRepository.save(vinculo);
     }
 
     private AccionResponse mapToResponse(Accion accion) {
