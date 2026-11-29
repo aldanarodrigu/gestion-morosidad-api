@@ -96,6 +96,9 @@ El compose levanta su propio Postgres (servicio `db`) y crea el usuario con `DB_
 `DB_PASSWORD` del `.env`, así que con el compose esas variables tienen que ser las de una base
 local, no las de Supabase. Los puertos se cambian en `.env` y quedan ligados a `127.0.0.1`.
 
+Docker Compose exige valores para `DB_PASSWORD` y `JWT_SECRET` antes de iniciar los servicios.
+Si PostgreSQL ya fue inicializado, `DB_PASSWORD` debe coincidir con la contraseña del usuario de la base.
+
 ```bash
 docker compose logs -f api        # ver logs de la API
 docker compose up --build -d api  # reconstruir solo la API

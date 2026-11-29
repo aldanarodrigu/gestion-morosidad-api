@@ -1,6 +1,6 @@
 # Checklist de seguridad: OWASP API, datos personales y credenciales por defecto
 
-Revisión del 25/11/2026 sobre `main` (commit `e27882b`), por lectura de código y configuración. Corresponde al módulo **Seguridad** del plan de testing (checklist manual; el escaneo con OWASP ZAP queda pendiente y se registra al final).
+Revisión del 25/11/2026 sobre `main` (commit `e27882b`), por lectura de código y configuración. Corresponde al módulo **Seguridad** del plan de testing (checklist manual; la verificación local posterior se registra en la sección 5).
 
 Estados: **OK** = cumple y tiene test o evidencia en el código · **HALLAZGO** = riesgo a corregir · **PENDIENTE** = falta verificarlo de forma manual o en un entorno real.
 
@@ -78,7 +78,7 @@ Corrección sugerida:
 - [x] **OK**: los contenedores corren sin root, con el backend `read_only`, `no-new-privileges` y puertos publicados solo en 127.0.0.1.
 - [x] **OK (H3 corregido)**: con el perfil `prod`, Swagger UI y OpenAPI no se publican (404).
 - [ ] **PENDIENTE**: TLS y HSTS en el dominio real; las pruebas locales fueron por HTTP.
-- [ ] **PENDIENTE**: ejecutar el baseline scan de ZAP contra el Compose local y revisar las cabeceras de la API (`X-Content-Type-Options`, `Cache-Control: no-store` en las respuestas con datos personales).
+- [x] **VERIFICADO (29/11/2026)**: ZAP Baseline ejecutado contra el frontend en Compose aislado. Las cabeceras de contribuyentes y contactos se comprobaron con solicitudes autenticadas. Ver sección 5.
 
 ### API9 · Gestión inadecuada del inventario
 - [x] **OK**: no hay versiones viejas de endpoints; el README documenta los endpoints y `MatrizPermisosTest` detecta los que no están declarados.
@@ -99,7 +99,7 @@ Datos tratados: documento, nombre, dirección y padrones del contribuyente; tel�
 - [x] **OK**: los logs de aplicación registran ids y conteos, no documentos, nombres ni contactos (revisados todos los `log.*` de `src/main`). `show-sql=false` en prod.
 - [x] **OK**: los errores en prod no devuelven datos de la entidad ni SQL.
 - [x] **OK**: la respuesta del reset de clave lleva `Cache-Control: no-store`.
-- [ ] **PENDIENTE**: agregar `Cache-Control: no-store` a las respuestas de contribuyentes, contactos y exportaciones, para que no queden en la caché del navegador ni de proxies.
+- [x] **OK (29/11/2026)**: `Cache-Control: no-store` verificado en contribuyentes y contactos, por acceso directo y por nginx. Los controladores de exportación lo establecen de forma explícita.
 - [ ] **PENDIENTE**: minimización por rol. Hoy los tres roles ven y editan contactos. Hay que confirmar con la Intendencia que el ANALISTA necesita editarlos (README: "consulta/edita contactos").
 - [ ] **PENDIENTE**: trazabilidad. No queda registro de quién consultó o exportó datos de un contribuyente. Las gestiones sí guardan su autor.
 - [ ] **PENDIENTE**: retención. No hay una política de borrado o anonimización de contribuyentes sin deuda ni de contactos viejos. Hay que definirla con la Intendencia.
@@ -127,5 +127,28 @@ Datos tratados: documento, nombre, dirección y padrones del contribuyente; tel�
 4. Verificar H1: renombrar el usuario `a` a `a2`, crear un usuario nuevo `a` y usar el token viejo de `a`: debe dar 401.
 5. Verificar H4: con 5 logins fallidos contra `admin` desde una IP, el admin real sigue entrando desde otra; con 20 fallos contra cuentas distintas, esa IP recibe 429.
 6. Con el perfil prod: `GET /swagger-ui.html` y `/v3/api-docs` sin token: deben responder 404 (H3).
-7. Baseline scan de ZAP contra el Compose local: revisar cabeceras, cookies y divulgación de información.
+7. Baseline scan de ZAP contra el Compose local. Ejecutado el 29/11/2026, con evidencia en la sección 5.
 8. Exportación CSV con un contribuyente cuyo nombre empiece con `=`: la celda debe salir con `'` al inicio.
+
+## 5. Verificación local del 29/11/2026
+
+Se probó el backend `3a9a743` y el frontend `3f9c1e0`. El Compose de QA usó PostgreSQL desechable, una cuenta temporal y datos ficticios. La sincronización externa quedó deshabilitada.
+
+| Comprobación | Resultado |
+|---|---|
+| Caché y tipo de contenido | 6 comprobaciones HTTP 200 sobre el listado de contribuyentes, la ficha por CM y los contactos. Por acceso directo y vía nginx devolvieron `Cache-Control: no-cache, no-store, max-age=0, must-revalidate` y `X-Content-Type-Options: nosniff`. |
+| Perfil de producción | 4 pruebas de configuración y 9 de ejecución de Compose aprobadas. Se comprobó también HTTP 401 en contactos sin sesión y HTTP 404 en Swagger UI y OpenAPI del backend. |
+| Pruebas automatizadas del backend | 607 aprobadas, sin fallos ni omitidas. Incluyen JWT, permisos, contraseñas, bloqueo de acceso, Actuator, errores públicos y contactos. |
+| Análisis de dependencias del frontend | `npm audit --omit=dev` devolvió cero avisos. El árbol completo registró 5 entradas de severidad moderada en la cadena de `@vue/test-utils` y `js-beautify`. |
+| Análisis de dependencias del backend | OSV consultó 176 dependencias Maven y devolvió 18 coincidencias en 11 avisos distintos, correspondientes a Tomcat 11.0.24 y Jackson 2.21.5 y 3.1.5. Sus niveles son los de OSV y la aplicabilidad depende de la configuración y el uso. |
+| ZAP Baseline | Escaneo pasivo sin sesión sobre el frontend de QA. Resultado de 63 comprobaciones aprobadas, 5 advertencias y 0 fallos. Una advertencia media por estilos en línea en la CSP y cuatro bajas por cabeceras COEP, COOP, CORP y Permissions-Policy en las respuestas indicadas. Las respuestas informativas sobre caché corresponden a recursos públicos del frontend. |
+
+Las versiones corregidas para los avisos detectados incluyen Tomcat 11.0.25 y Jackson 2.21.7 y 3.1.7 en sus respectivas ramas. La actualización aplicada y su verificación se registran a continuación. [Avisos de Apache Tomcat](https://tomcat.apache.org/security-11.html) · [Jackson 2.21.7](https://github.com/FasterXML/jackson/wiki/Jackson-Release-2.21.7) · [Jackson 3.1.7](https://github.com/FasterXML/jackson/wiki/Jackson-Release-3.1.7)
+
+El escaneo se ejecutó por HTTP en una red local de QA. La validación de TLS y HSTS corresponde al entorno definitivo. [Alcance de ZAP Baseline](https://www.zaproxy.org/docs/docker/baseline-scan/)
+
+### Actualización de Tomcat y Jackson
+
+Se actualizaron las versiones gestionadas en el POM dentro de sus ramas actuales. Tomcat quedó en `11.0.29`, Jackson 2 en `2.21.9` y Jackson 3 en `3.1.9`. Maven resolvió esas versiones y quedaron incluidas en el JAR de la imagen reconstruida. [Tomcat 11](https://tomcat.apache.org/tomcat-11.0-doc/changelog.html) · [Jackson 2.21](https://github.com/FasterXML/jackson/wiki/Jackson-Release-2.21) · [Jackson 3.1](https://github.com/FasterXML/jackson/wiki/Jackson-Release-3.1)
+
+El nuevo análisis de las 176 dependencias Maven con OSV devolvió cero coincidencias. Se aprobaron 1.154 pruebas del backend y las 13 comprobaciones de Docker Compose con perfil `prod`. Las 136 pruebas optativas restantes quedaron omitidas por la configuración de esta ejecución.
