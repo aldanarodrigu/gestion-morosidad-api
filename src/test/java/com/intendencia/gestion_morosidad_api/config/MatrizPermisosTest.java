@@ -17,6 +17,7 @@ import com.intendencia.gestion_morosidad_api.modules.deuda.service.HistorialPadr
 import com.intendencia.gestion_morosidad_api.modules.gestion.GestionService;
 import com.intendencia.gestion_morosidad_api.modules.padron.service.PadronService;
 import com.intendencia.gestion_morosidad_api.modules.reporte.ReporteService;
+import com.intendencia.gestion_morosidad_api.modules.seguimiento.SeguimientoService;
 import com.intendencia.gestion_morosidad_api.modules.segmento.service.ConfiguracionSegmentoService;
 import com.intendencia.gestion_morosidad_api.modules.segmento.service.SegmentoMoraService;
 import com.intendencia.gestion_morosidad_api.modules.sincronizacion.service.PeriodoSincronizacionService;
@@ -92,6 +93,7 @@ class MatrizPermisosTest {
     @MockitoBean SincronizacionManualService sincronizacionManual;
     @MockitoBean PeriodoSincronizacionService periodoSincronizacion;
     @MockitoBean CapturaService capturas;
+    @MockitoBean SeguimientoService seguimiento;
     @MockitoBean ReporteService reportes;
     @MockitoBean ConvenioService convenios;
     @MockitoBean JwtDecoder decoder;
@@ -154,6 +156,17 @@ class MatrizPermisosTest {
             new Endpoint("GET", "/api/capturas-cartera/{id}", TODOS),
             new Endpoint("POST", "/api/capturas-cartera", TODOS, """
                     {"nombre":"Captura","cuentas":[{"cm":"123","origen":"INTENDENCIA"}]}"""),
+            // Seguimiento: todos los roles, cada usuario solo con sus grupos
+            new Endpoint("GET", "/api/cuentas", TODOS),
+            new Endpoint("GET", "/api/grupos-seguimiento", TODOS),
+            new Endpoint("POST", "/api/grupos-seguimiento", TODOS, """
+                    {"nombre":"Grupo","cuentas":[{"cm":"123","origen":"INTENDENCIA"}]}"""),
+            new Endpoint("PUT", "/api/grupos-seguimiento/{id}", TODOS, """
+                    {"nombre":"Grupo","cuentas":[{"cm":"123","origen":"INTENDENCIA"}],"version":0}"""),
+            new Endpoint("DELETE", "/api/grupos-seguimiento/{id}", TODOS),
+            new Endpoint("GET", "/api/grupos-seguimiento/{id}/avance", TODOS),
+            new Endpoint("PUT", "/api/grupos-seguimiento/{id}/ultimo-uso", TODOS),
+            new Endpoint("POST", "/api/grupos-seguimiento/{id}/capturas", TODOS),
             // Contribuyentes, padrones y contactos
             new Endpoint("GET", "/api/contribuyentes", TODOS),
             new Endpoint("GET", "/api/contribuyentes/{cm}", TODOS),

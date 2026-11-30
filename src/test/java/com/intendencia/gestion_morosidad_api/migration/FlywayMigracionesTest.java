@@ -52,7 +52,7 @@ class FlywayMigracionesTest {
         assertThat(disponibles).isPositive();assertThat(f.migrate().migrationsExecuted).isEqualTo(disponibles);
         assertThat(f.info().pending()).isEmpty();assertThat(f.validateWithResult().validationSuccessful).isTrue();
         assertThat(numero("SELECT count(*) FROM flyway_schema_history WHERE success")).isEqualTo(disponibles);
-        for(String t:List.of("contribuyentes","padrones","deuda","contactos","gestiones","usuario_roles","capturas_cartera","captura_cuentas","configuracion_sincronizacion"))
+        for(String t:List.of("contribuyentes","padrones","deuda","contactos","gestiones","usuario_roles","capturas_cartera","captura_cuentas","configuracion_sincronizacion","grupos_seguimiento","grupo_seguimiento_cuentas","grupo_seguimiento_capturas"))
             assertThat(tabla(t)).as(t).isTrue();
         assertThat(numero("SELECT anio_minimo FROM configuracion_sincronizacion WHERE id=1")).isEqualTo(2013);
         assertThat(numero("SELECT count(*) FROM segmentos_mora")).isEqualTo(3);

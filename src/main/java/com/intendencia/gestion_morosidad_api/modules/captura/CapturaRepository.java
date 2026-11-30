@@ -12,6 +12,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 public class CapturaRepository {
+    /** Fila de captura_cuentas. */
+    public static final org.springframework.jdbc.core.RowMapper<EstadoCuenta> CUENTA = (r,n) -> new EstadoCuenta(
+            r.getString("cm"),OrigenDatos.valueOf(r.getString("origen")),r.getString("numero_padron"),r.getString("tipo_padron"),r.getString("nombre"),r.getString("documento"),r.getBigDecimal("importe"),r.getString("estado"),r.getString("segmento"),r.getObject("fecha_sincronizacion",LocalDateTime.class),r.getObject("fecha_ultimo_cobro",java.time.LocalDate.class),r.getBigDecimal("importe_ultimo_cobro"),r.getString("motivo_ultimo_cobro"),r.getBigDecimal("deuda_facturas"),r.getBigDecimal("saldo_a_favor"),r.getBigDecimal("credito_descontado"),r.getString("anios_deuda"),r.getObject("cantidad_facturas_vencidas",Integer.class),r.getObject("cantidad_facturas_con_deuda",Integer.class),r.getObject("anio_desde",Integer.class),r.getObject("anio_hasta",Integer.class),r.getObject("cantidad_anios_deuda",Integer.class));
     private final JdbcTemplate jdbc;
     public Long crear(String nombre, LocalDateTime fecha, String usuario) {
         return jdbc.queryForObject("INSERT INTO capturas_cartera(nombre,fecha,usuario) VALUES (?,?,?) RETURNING id", Long.class, nombre, fecha, usuario);
@@ -32,8 +35,7 @@ public class CapturaRepository {
     public Optional<Detalle> obtener(Long id) {
         var cabecera = jdbc.query("SELECT * FROM capturas_cartera WHERE id=?", (r,n) -> new Detalle(r.getLong("id"),r.getString("nombre"),r.getObject("fecha",LocalDateTime.class),r.getString("usuario"),List.of()),id);
         if (cabecera.isEmpty()) return Optional.empty();
-        var filas = jdbc.query("SELECT * FROM captura_cuentas WHERE captura_id=? ORDER BY origen,cm",(r,n) -> new EstadoCuenta(
-            r.getString("cm"),OrigenDatos.valueOf(r.getString("origen")),r.getString("numero_padron"),r.getString("tipo_padron"),r.getString("nombre"),r.getString("documento"),r.getBigDecimal("importe"),r.getString("estado"),r.getString("segmento"),r.getObject("fecha_sincronizacion",LocalDateTime.class),r.getObject("fecha_ultimo_cobro",java.time.LocalDate.class),r.getBigDecimal("importe_ultimo_cobro"),r.getString("motivo_ultimo_cobro"),r.getBigDecimal("deuda_facturas"),r.getBigDecimal("saldo_a_favor"),r.getBigDecimal("credito_descontado"),r.getString("anios_deuda"),r.getObject("cantidad_facturas_vencidas",Integer.class),r.getObject("cantidad_facturas_con_deuda",Integer.class),r.getObject("anio_desde",Integer.class),r.getObject("anio_hasta",Integer.class),r.getObject("cantidad_anios_deuda",Integer.class)),id);
+        var filas = jdbc.query("SELECT * FROM captura_cuentas WHERE captura_id=? ORDER BY origen,cm",CUENTA,id);
         var c = cabecera.getFirst();
         return Optional.of(new Detalle(c.id(),c.nombre(),c.fecha(),c.usuario(),filas));
     }

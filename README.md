@@ -801,6 +801,38 @@ se copia el estado sincronizado, sin llamar a la API externa ni disparar una sin
 persistencia, conservación de valores históricos y rechazo de selecciones inválidas.
 
 
+### Grupos de seguimiento
+
+Un grupo guarda un nombre y hasta 100 cuentas (origen + CM) para ver su avance sin volver a
+cargarlas. Usa las capturas: no tiene un cálculo de saldos propio.
+
+- Migración `V202611301800__grupos_seguimiento.sql`: tablas `grupos_seguimiento`,
+  `grupo_seguimiento_cuentas` y `grupo_seguimiento_capturas`. No modifica las tablas de capturas.
+- Los grupos son privados, también para Administrador: el dueño sale de la sesión y un grupo ajeno
+  responde 404. El nombre es único por usuario, sin distinguir mayúsculas (409). Los tres roles
+  pueden usarlos.
+- Las capturas de un grupo las ven todos los usuarios, como las demás, y llevan su nombre para
+  distinguirlas: «Grupo · Seguimiento dd/mm/aaaa» (si no entra en 100 caracteres, se recorta el
+  nombre del grupo). Renombrar el grupo no cambia las anteriores. Eliminarlo no las borra.
+- El punto de partida de cada cuenta es la primera captura del grupo que la incluye. Al crear o
+  editar se guarda una captura solo si alguna cuenta no lo tiene. Quitar una cuenta y volver a
+  agregarla conserva su inicio. `capturaBaseId` permite partir de una captura existente.
+- `GET /api/grupos-seguimiento/{id}/avance` compara ese inicio con el estado actual, calculado por
+  `CapturaService.estadoActual` (el mismo método que usan las capturas) y sin guardarlo. Solo las
+  cuentas `COMPARABLE` deben sumarse: `FUERA_PERIODO`, `NO_DISPONIBLE` y `SIN_INICIO` van aparte.
+- Grupo, cuentas y captura se guardan en una transacción. `PUT /api/grupos-seguimiento/{id}` exige
+  la `version` leída y responde 409 si el grupo cambió.
+- Otros endpoints: `GET` y `POST /api/grupos-seguimiento`, `DELETE /api/grupos-seguimiento/{id}`,
+  `PUT .../{id}/ultimo-uso` y `POST .../{id}/capturas` (omite las cuentas que ya no existen).
+- `GET /api/cuentas?buscar=&origen=` sugiere hasta 10 cuentas, con o sin deuda, por CM, padrón,
+  matrícula, documento o nombre (de 3 a 100 caracteres). Medido el 30/11/2026 con 141.861 cuentas
+  sintéticas en una PC de desarrollo: entre 0,4 y 0,5 s, sin índices adicionales.
+
+`SeguimientoPersistenciaTest` se ejecuta solo con `SEGUIMIENTO_TEST_DB_URL`,
+`SEGUIMIENTO_TEST_DB_USER` y `SEGUIMIENTO_TEST_DB_PASSWORD` apuntando a una base PostgreSQL
+**desechable**: borra todos los grupos antes de cada prueba.
+
+
 ### Reportes reales de cartera
 
 La pestaña **Reportes** consulta toda la cartera vigente en la base local: deudas no
