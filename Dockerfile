@@ -13,8 +13,8 @@ RUN mvn -B -q package -DskipTests
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
-# Usuario sin privilegios (hardening)
-RUN addgroup -S app && adduser -S app -G app
+# Parches de seguridad del sistema base y usuario sin privilegios (hardening)
+RUN apk upgrade --no-cache && addgroup -S app && adduser -S app -G app
 COPY --from=build --chown=app:app /app/target/*.jar app.jar
 USER app
 

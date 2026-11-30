@@ -29,11 +29,17 @@ No se encontraron inyecciones SQL, XSS, secretos en el código ni criptografía 
 | DS-0002, la imagen corre como root | `Dockerfile` del frontend | Falso positivo: la imagen final es `nginx-unprivileged`, que corre sin root. Trivy no lo deduce porque no hay una línea `USER`. |
 | DS-0026, sin `HEALTHCHECK` | `Dockerfile` de API y frontend | Baja. El chequeo de salud está definido en `docker-compose.yml`. |
 
-## Escaneo de imágenes
+## Escaneo de imágenes (Trivy `image`)
 
-Las imágenes de la API y del frontend se construyeron, pero el escaneo con `trivy image` no se completó: Docker Desktop se quedó sin espacio en disco. Queda pendiente repetirlo:
+Reemplaza a AWS Inspector, que no aplica porque el sistema no corre en AWS. Se construyeron las imágenes de producción desde los `Dockerfile` y se escanearon con `trivy image`.
 
-```bash
-trivy image morosidad-api:scan
-trivy image morosidad-frontend:scan
-```
+| Imagen | Primer escaneo | Corrección | Segundo escaneo |
+|---|---|---|---|
+| API (`eclipse-temurin:21-jre-alpine`, Alpine 3.24.4) | 4 medias: `libexpat` y `zlib` | `apk upgrade` en la etapa final | 0 |
+| Frontend (`nginx-unprivileged:alpine`, Alpine 3.24.2) | 1 crítica, 19 altas, 16 medias y 51 bajas: `brotli`, `curl`, `libexpat`, `libxml2`, `libxslt`, `musl`, `openssl` y `zlib` | `apk upgrade` como root y vuelta al usuario 101 | 0 |
+
+Todas las vulnerabilidades eran de paquetes del sistema base y tenían versión corregida. Las librerías Java del jar no tenían vulnerabilidades.
+
+Después de la corrección se verificó que los contenedores siguen corriendo sin root (nginx con el usuario 101 y la API con `app`) y que el frontend responde 200.
+
+Como el parche se aplica al construir, cada despliegue con `docker compose up -d --build` incorpora las actualizaciones del sistema base que haya en ese momento. Conviene repetir el escaneo antes de cada entrega.
