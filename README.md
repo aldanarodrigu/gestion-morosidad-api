@@ -1,8 +1,9 @@
 # gestion-morosidad-api
 
 Backend del Sistema de Gestión de Morosidad (Spring Boot 4, Java 21, PostgreSQL).
-Los datos de deuda vienen de la API de solo lectura **UTEC GeoPagos** de la Intendencia y se
-copian a la base propia mediante la [sincronización](#sincronización-con-geopagos).
+Los datos de deuda vienen de la API de solo lectura de la Intendencia, que expone **GeoPagos**
+(origen Intendencia) y **GeoPat** (origen SUCIVE), y se copian a la base propia mediante la
+[sincronización](#sincronización-con-geopagos).
 
 ## Configuración (`.env`)
 
@@ -13,8 +14,8 @@ valores reales a `.env.example`.
 | Variable | Obligatoria | Descripción |
 |---|---|---|
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Sí | Conexión a PostgreSQL |
-| `DB_SSLMODE` | No | `require` para Supabase, `disable` o `prefer` para una base local |
-| `DB_POOL_SIZE` | No | Conexiones por instancia (por defecto 3, ver [Supabase](#base-en-supabase)) |
+| `DB_SSLMODE` | No | `require` si la base exige TLS, `disable` o `prefer` para una base local |
+| `DB_POOL_SIZE` | No | Conexiones por instancia (por defecto 3) |
 | `UTEC_API_USERNAME`, `UTEC_API_PASSWORD` | Para sincronizar | Credenciales de GeoPagos (las entrega la Intendencia) |
 | `JWT_SECRET` | Sí | Clave para firmar los tokens. **En Base64 y de al menos 32 bytes**; sin ella la API no arranca |
 | `ADMIN_BOOTSTRAP_PASSWORD` | En prod con base vacía | Contraseña del primer administrador. Al menos 15 caracteres y hasta 72 bytes en UTF-8 |
@@ -57,16 +58,6 @@ DB_SSLMODE=disable
 Los datos persisten en el volumen `morosidad-local-data` aunque se reinicie el contenedor
 (`docker start morosidad-local`). Flyway crea las tablas al arrancar la API.
 
-### Base en Supabase
-
-El plan gratuito admite **15 conexiones en total** entre todos los que usan la base. Por eso cada
-instancia de la API usa como máximo 3 (`DB_POOL_SIZE`). Si al arrancar aparece
-`max clients reached in session mode`, la base está llena: alguien tiene la API levantada con
-una versión vieja (10 conexiones). Cada consulta a Supabase tarda ~170 ms desde Uruguay.
-
-Antes de sincronizar datos reales de contribuyentes en Supabase (servidores en EE.UU.), confirmar
-que está permitido por la Ley 18.331 y por el requerimiento de funcionar en la red interna.
-
 ### Desde el IDE
 
 Correr la aplicación (Run) con el `.env` completo. Si falla el puerto 8080, agregar
@@ -93,8 +84,8 @@ docker compose up --build -d
 | PostgreSQL | localhost:5433 |
 
 El compose levanta su propio Postgres (servicio `db`) y crea el usuario con `DB_USER` y
-`DB_PASSWORD` del `.env`, así que con el compose esas variables tienen que ser las de una base
-local, no las de Supabase. Los puertos se cambian en `.env` y quedan ligados a `127.0.0.1`.
+`DB_PASSWORD` del `.env`, así que con el compose esas variables tienen que ser las de esa base,
+no las de otro servidor. Los puertos se cambian en `.env` y quedan ligados a `127.0.0.1`.
 
 Docker Compose exige valores para `DB_PASSWORD` y `JWT_SECRET` antes de iniciar los servicios.
 Si PostgreSQL ya fue inicializado, `DB_PASSWORD` debe coincidir con la contraseña del usuario de la base.
@@ -105,6 +96,27 @@ docker compose up --build -d api  # reconstruir solo la API
 docker compose down               # apagar (los datos se conservan)
 docker compose down -v            # apagar y borrar la base
 ```
+
+### Producción
+
+Producción es una máquina virtual con Ubuntu administrada por la Intendencia. Los funcionarios usan
+el sistema solo desde la red interna; el equipo entra a la VM por la VPN de FortiClient. Ahí se
+levanta el mismo compose con un `.env` propio que solo existe en el servidor:
+
+```bash
+git pull                          # en este repo y en el del frontend
+docker compose up -d --build      # Flyway aplica las migraciones nuevas al arrancar
+```
+
+Antes de actualizar conviene respaldar la base (`docker compose exec db pg_dump ...`). Para que los
+equipos de la red interna lleguen al frontend, su puerto tiene que escuchar en la IP interna de la
+VM (o detrás de un proxy de la Intendencia); la API y la base quedan solo en `127.0.0.1`.
+La imagen se construye con `apk upgrade` para incluir los parches del sistema base.
+
+### Integración continua
+
+`.github/workflows/ci.yml` ejecuta `./mvnw verify` en cada push a `main` y en cada pull request.
+Las pruebas que necesitan PostgreSQL se omiten en el CI porque no se define ninguna `*_TEST_DB_URL`.
 
 ## Cambio y restablecimiento de contraseña
 
@@ -267,7 +279,7 @@ GeoPagos: `/facturas/pendientes` ~18 s (22.585 filas, 9 MB), `/contribuyentes-ge
 Para que sea rápida contra una base remota, las tablas que llena (`contribuyentes`, `padrones`,
 `deuda`, `tributos`, `contactos`) usan secuencias que avanzan **de a 1000**: Hibernate reserva
 bloques de IDs y envía los INSERT en lotes de 500 (`reWriteBatchedInserts=true`). Con IDs
-`IDENTITY` cada fila es un viaje a la base (contra Supabase serían horas). Los huecos en los IDs
+`IDENTITY` cada fila es un viaje a la base (contra una base remota serían horas). Los huecos en los IDs
 son normales; no volver esas entidades a `GenerationType.IDENTITY`.
 
 ## Modelo: padrón, CM y contribuyente
@@ -541,6 +553,7 @@ Los roles suman permisos. Administrador tiene acceso de consulta a todas las sec
   No registra gestiones por tener solo este rol: registrar requiere NOTIFICADOR.
 - NOTIFICADOR: consulta cartera e historial, registra gestiones y consulta/edita contactos.
 - ANALISTA: consulta cartera e historial y consulta/edita contactos; no registra gestiones.
+  Es el unico rol que exporta cartera, cancelaciones y reportes.
 - ADMINISTRADOR + NOTIFICADOR: suma administracion y operacion completa.
 - ADMINISTRADOR + ANALISTA: suma administracion y consulta/edicion de contactos; no registra gestiones.
 
