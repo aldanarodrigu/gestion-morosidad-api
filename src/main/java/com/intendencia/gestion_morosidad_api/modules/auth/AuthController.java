@@ -1,5 +1,6 @@
 package com.intendencia.gestion_morosidad_api.modules.auth;
 
+import com.intendencia.gestion_morosidad_api.modules.auditoria.AuditoriaHttpFilter;
 import com.intendencia.gestion_morosidad_api.modules.auth.dto.LoginRequest;
 import com.intendencia.gestion_morosidad_api.modules.auth.dto.LoginResponse;
 import com.intendencia.gestion_morosidad_api.modules.usuario.UsuarioRepository;
@@ -37,6 +38,14 @@ public class AuthController {
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest loginRequest,
             HttpServletRequest request) {
         // Detrás del proxy, Tomcat toma la IP del cliente de X-Real-IP (ver server.tomcat.remoteip).
-        return ResponseEntity.ok(authService.login(loginRequest, request.getRemoteAddr()));
+        var resultado = authService.login(loginRequest, request.getRemoteAddr());
+        if (resultado != null) AuditoriaHttpFilter.identificarIngreso(request, resultado.id());
+        return ResponseEntity.ok(resultado);
+    }
+
+    @PostMapping("/logout")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Void> cerrarSesion() {
+        return ResponseEntity.noContent().build();
     }
 }

@@ -1,5 +1,6 @@
 package com.intendencia.gestion_morosidad_api.modules.segmento.service;
 
+import com.intendencia.gestion_morosidad_api.modules.auditoria.CambioAuditado;
 import com.intendencia.gestion_morosidad_api.modules.segmento.dto.ConfiguracionSegmentoRequest;
 import com.intendencia.gestion_morosidad_api.modules.segmento.dto.ConfiguracionSegmentoResponse;
 import com.intendencia.gestion_morosidad_api.modules.segmento.entity.ConfiguracionSegmento;
@@ -103,17 +104,20 @@ public class ConfiguracionSegmentoService {
 
         // Flush antes de insertar: Hibernate ejecuta los INSERT antes que los UPDATE y el índice
         // único de "una configuración activa por segmento" rechazaría la nueva.
-        activas.stream()
+        var anteriores = activas.stream()
                 .filter(activa -> activa.getSegmento().getId().equals(segmento.getId()))
-                .forEach(anterior -> {
-                    anterior.setActiva(false);
-                    configuracionRepository.saveAndFlush(anterior);
-                });
+                .toList();
+        anteriores.forEach(anterior -> {
+            anterior.setActiva(false);
+            configuracionRepository.saveAndFlush(anterior);
+        });
 
         ConfiguracionSegmento guardada = configuracionRepository.save(nueva);
         log.info("Rango del segmento '{}' actualizado a {}", segmento.getNombre(), describir(guardada));
 
         eventPublisher.publishEvent(new ConfiguracionSegmentoCambiadaEvent());
+        CambioAuditado.registrar(anteriores.stream().findFirst().map(ConfiguracionSegmentoService::rangoAuditado)
+                .orElse(null), rangoAuditado(guardada));
         return ConfiguracionSegmentoResponse.de(guardada);
     }
 
@@ -161,6 +165,7 @@ public class ConfiguracionSegmentoService {
         configuracionRepository.flush();
         var guardadas = configuracionRepository.saveAllAndFlush(nuevas);
         eventPublisher.publishEvent(new ConfiguracionSegmentoCambiadaEvent(tipoPadron));
+        CambioAuditado.registrar(periodosAuditados(tipoPadron, activas), periodosAuditados(tipoPadron, guardadas));
         return guardadas.stream().map(ConfiguracionSegmentoResponse::de).toList();
     }
 
@@ -174,7 +179,19 @@ public class ConfiguracionSegmentoService {
         propias.forEach(c -> c.setActiva(false));
         configuracionRepository.saveAllAndFlush(propias);
         eventPublisher.publishEvent(new ConfiguracionSegmentoCambiadaEvent(tipo));
+        CambioAuditado.registrar(periodosAuditados(tipo, propias), null);
     }
+
+    private static ConfiguracionSegmentoRequest rangoAuditado(ConfiguracionSegmento rango) {
+        return new ConfiguracionSegmentoRequest(rango.getSegmento().getId(), rango.getDiasDesde(), rango.getDiasHasta());
+    }
+
+    private static PeriodosAuditados periodosAuditados(String tipoPadron, List<ConfiguracionSegmento> configuraciones) {
+        return new PeriodosAuditados(tipoPadron, configuraciones.stream()
+                .map(ConfiguracionSegmentoService::rangoAuditado).toList());
+    }
+
+    private record PeriodosAuditados(String tipoPadron, List<ConfiguracionSegmentoRequest> rangos) {}
 
     private static String describir(ConfiguracionSegmento configuracion) {
         return configuracion.getDiasDesde() + " a "

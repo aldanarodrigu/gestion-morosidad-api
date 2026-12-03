@@ -1,5 +1,6 @@
 package com.intendencia.gestion_morosidad_api.modules.usuario;
 
+import com.intendencia.gestion_morosidad_api.modules.auditoria.CambioAuditado;
 import com.intendencia.gestion_morosidad_api.modules.auth.PoliticaPassword;
 import com.intendencia.gestion_morosidad_api.modules.usuario.dto.UsuarioRequest;
 import com.intendencia.gestion_morosidad_api.modules.usuario.dto.UsuarioResponse;
@@ -12,8 +13,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.util.HashSet;
-
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 @Transactional(readOnly = true)
@@ -68,6 +70,10 @@ public class UsuarioService {
 
         usuarioRepository.save(usuario);
 
+        if (usuario.getId() != null) {
+            CambioAuditado.registrar(null, Map.of("usuarioId", usuario.getId(),
+                    "roles", Set.copyOf(usuario.getRoles()), "activo", usuario.getActivo()));
+        }
         return mapToResponse(usuario);
     }
 
@@ -77,7 +83,8 @@ public class UsuarioService {
             UsuarioUpdateRequest request,
             String usuarioActual) {
 
-        Usuario usuario = usuarioRepository.findById(id).orElseThrow(() -> new RecursoNoEncontradoException("Usuario con id " + id + " no encontrado"));
+        Usuario usuario = usuarioRepository.buscarParaActualizar(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Usuario con id " + id + " no encontrado"));
 
         if (usuarioRepository.existsByUsernameIgnoreCaseAndIdNot(request.username().trim(), id)) {
             throw new RecursoYaExisteException("El usuario '" + request.username().trim() + "' ya existe");
@@ -96,12 +103,20 @@ public class UsuarioService {
             }
         }
 
+        Set<Rol> rolesAnteriores = Set.copyOf(usuario.getRoles());
+        boolean activoAnterior = usuario.getActivo();
         usuario.setUsername(request.username().trim());
         usuario.setRoles(new HashSet<>(request.roles()));
         usuario.setActivo(request.activo());
 
         usuarioRepository.save(usuario);
 
+        if (!rolesAnteriores.equals(usuario.getRoles()) || activoAnterior != usuario.getActivo()) {
+            String accion = rolesAnteriores.equals(usuario.getRoles())
+                    ? "CAMBIAR_ESTADO_USUARIO" : "CAMBIAR_PERMISOS_USUARIO";
+            CambioAuditado.registrar(accion, Map.of("roles", rolesAnteriores, "activo", activoAnterior),
+                    Map.of("roles", Set.copyOf(usuario.getRoles()), "activo", usuario.getActivo()));
+        }
         return mapToResponse(usuario);
     }
 
@@ -109,7 +124,7 @@ public class UsuarioService {
         return new UsuarioResponse(
                 usuario.getId(),
                 usuario.getUsername(),
-                java.util.Set.copyOf(usuario.getRoles()),
+                Set.copyOf(usuario.getRoles()),
                 usuario.getActivo()
         );
     }

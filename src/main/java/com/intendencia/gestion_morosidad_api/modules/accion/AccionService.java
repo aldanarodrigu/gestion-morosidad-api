@@ -3,6 +3,7 @@ package com.intendencia.gestion_morosidad_api.modules.accion;
 import com.intendencia.gestion_morosidad_api.modules.accion.dto.AccionRequest;
 import com.intendencia.gestion_morosidad_api.modules.accion.dto.AccionResponse;
 import com.intendencia.gestion_morosidad_api.modules.accion.dto.AccionUpdateRequest;
+import com.intendencia.gestion_morosidad_api.modules.auditoria.CambioAuditado;
 import com.intendencia.gestion_morosidad_api.shared.exception.RecursoNoEncontradoException;
 import com.intendencia.gestion_morosidad_api.shared.exception.RecursoYaExisteException;
 import com.intendencia.gestion_morosidad_api.shared.exception.ReglaNegocioException;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import com.intendencia.gestion_morosidad_api.modules.accion_segmento.AccionSegmento;
@@ -78,9 +80,12 @@ public class AccionService {
 
         Accion accion = buscarParaModificar(id);
 
+        boolean activoAnterior = accion.getActivo();
         accion.setActivo(request.activo());
 
-        return mapToResponse(accionRepository.save(accion));
+        Accion guardada = accionRepository.save(accion);
+        CambioAuditado.registrar(Map.of("activo", activoAnterior), Map.of("activo", guardada.getActivo()));
+        return mapToResponse(guardada);
     }
 
     @Transactional

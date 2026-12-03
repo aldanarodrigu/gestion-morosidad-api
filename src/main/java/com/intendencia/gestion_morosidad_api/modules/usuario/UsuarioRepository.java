@@ -1,7 +1,9 @@
 package com.intendencia.gestion_morosidad_api.modules.usuario;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
@@ -19,6 +21,10 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     boolean existsByUsernameIgnoreCaseAndIdNot(String username, Long id);
     Optional<Usuario> findByUsername(String username);
     List<Usuario> findAllByUsernameIgnoreCase(String username);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM Usuario u WHERE u.id = :id")
+    Optional<Usuario> buscarParaActualizar(Long id);
 
     @Transactional
     @Modifying(clearAutomatically = true)

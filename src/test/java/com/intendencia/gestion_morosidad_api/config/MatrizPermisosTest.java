@@ -128,6 +128,7 @@ class MatrizPermisosTest {
             new Endpoint("POST", "/api/auth/login", PUBLICO, """
                     {"username":"usuario","password":"clave-segura"}"""),
             new Endpoint("GET", "/api/auth/me", TODOS),
+            new Endpoint("POST", "/api/auth/logout", TODOS),
             new Endpoint("PUT", "/api/auth/me/password", TODOS,
                     "{\"passwordActual\":\"clave-anterior\",\"passwordNueva\":\"clave-nueva-de-prueba\"}"),
             new Endpoint("POST", "/api/usuarios/{id}/password/reset", ADMIN),

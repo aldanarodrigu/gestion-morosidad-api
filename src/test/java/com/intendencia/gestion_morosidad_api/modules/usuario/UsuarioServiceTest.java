@@ -34,12 +34,12 @@ class UsuarioServiceTest {
   assertThatThrownBy(()->service.saveUser(new UsuarioRequest(" repetido ",CLAVE,Set.of(Rol.ANALISTA),null))).isInstanceOf(RecursoYaExisteException.class);verifyNoInteractions(encoder);verify(repo,never()).save(any());}
  @Test void listadoYConsultaMapeanRolesSinDevolverPassword(){var u=usuario();when(repo.findAll()).thenReturn(List.of(u));when(repo.findById(1L)).thenReturn(Optional.of(u));assertThat(service.getAllUsers()).containsExactly(service.getUsuarioById(1L));}
  @Test void usuarioInexistenteNoActualiza(){assertThatThrownBy(()->service.updateUser(99L,new UsuarioUpdateRequest("x",Set.of(Rol.ANALISTA),true),"otro")).isInstanceOf(RecursoNoEncontradoException.class);verify(repo,never()).save(any());}
- @ParameterizedTest @ValueSource(booleans={false,true}) void noPuedeDesactivarseNiQuitarseAdmin(boolean activo){var u=usuario();when(repo.findById(1L)).thenReturn(Optional.of(u));
+ @ParameterizedTest @ValueSource(booleans={false,true}) void noPuedeDesactivarseNiQuitarseAdmin(boolean activo){var u=usuario();when(repo.buscarParaActualizar(1L)).thenReturn(Optional.of(u));
   assertThatThrownBy(()->service.updateUser(1L,new UsuarioUpdateRequest("admin",Set.of(Rol.ANALISTA),activo),"admin")).isInstanceOf(ReglaNegocioException.class);verify(repo,never()).save(any());assertThat(u.getRoles()).contains(Rol.ADMINISTRADOR);}
- @Test void noDesactivaAlUltimoAdmin(){var u=usuario();when(repo.findById(1L)).thenReturn(Optional.of(u));when(repo.contarActivosConRol(Rol.ADMINISTRADOR)).thenReturn(1L);
+ @Test void noDesactivaAlUltimoAdmin(){var u=usuario();when(repo.buscarParaActualizar(1L)).thenReturn(Optional.of(u));when(repo.contarActivosConRol(Rol.ADMINISTRADOR)).thenReturn(1L);
   assertThatThrownBy(()->service.updateUser(1L,new UsuarioUpdateRequest("admin",Set.of(Rol.ADMINISTRADOR),false),"otro")).isInstanceOf(ReglaNegocioException.class);verify(repo,never()).save(any());}
- @Test void actualizaRolesSiQuedaOtroAdminSinCambiarElPassword(){var u=usuario();when(repo.findById(1L)).thenReturn(Optional.of(u));when(repo.contarActivosConRol(Rol.ADMINISTRADOR)).thenReturn(2L);
+ @Test void actualizaRolesSiQuedaOtroAdminSinCambiarElPassword(){var u=usuario();when(repo.buscarParaActualizar(1L)).thenReturn(Optional.of(u));when(repo.contarActivosConRol(Rol.ADMINISTRADOR)).thenReturn(2L);
   var r=service.updateUser(1L,new UsuarioUpdateRequest(" nuevo ",Set.of(Rol.NOTIFICADOR,Rol.ANALISTA),true),"otro");assertThat(r.username()).isEqualTo("nuevo");assertThat(u.getPassword()).isEqualTo("hash-anterior");verifyNoInteractions(encoder);verify(repo).save(u);}
- @Test void cambioANombreOcupadoNoModificaElUsuario(){var u=usuario();when(repo.findById(1L)).thenReturn(Optional.of(u));when(repo.existsByUsernameIgnoreCaseAndIdNot("ocupado",1L)).thenReturn(true);
+ @Test void cambioANombreOcupadoNoModificaElUsuario(){var u=usuario();when(repo.buscarParaActualizar(1L)).thenReturn(Optional.of(u));when(repo.existsByUsernameIgnoreCaseAndIdNot("ocupado",1L)).thenReturn(true);
   assertThatThrownBy(()->service.updateUser(1L,new UsuarioUpdateRequest("ocupado",Set.of(Rol.ANALISTA),true),"otro")).isInstanceOf(RecursoYaExisteException.class);assertThat(u.getUsername()).isEqualTo("admin");verify(repo,never()).save(any());}
 }

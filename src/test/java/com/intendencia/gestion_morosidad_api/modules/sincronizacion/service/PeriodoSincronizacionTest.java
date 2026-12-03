@@ -14,7 +14,10 @@ class PeriodoSincronizacionTest {
 
  @Test void guardaSoloAnosValidos(){
   var jdbc=mock(JdbcTemplate.class);var s=new PeriodoSincronizacionService(jdbc,Clock.fixed(Instant.parse("2026-11-11T12:00:00Z"),ZoneOffset.UTC));
-  s.guardar(2013);verify(jdbc).update("UPDATE configuracion_sincronizacion SET anio_minimo=? WHERE id=1",2013);
+  s.guardar(2013);
+  var orden=inOrder(jdbc);
+  orden.verify(jdbc).queryForObject("SELECT anio_minimo FROM configuracion_sincronizacion WHERE id=1 FOR UPDATE",Integer.class);
+  orden.verify(jdbc).update("UPDATE configuracion_sincronizacion SET anio_minimo=? WHERE id=1",2013);
   for(int a:new int[]{0,1899,2027}) assertThatThrownBy(()->s.guardar(a)).isInstanceOf(com.intendencia.gestion_morosidad_api.shared.exception.ReglaNegocioException.class);
   verifyNoMoreInteractions(jdbc);
  }

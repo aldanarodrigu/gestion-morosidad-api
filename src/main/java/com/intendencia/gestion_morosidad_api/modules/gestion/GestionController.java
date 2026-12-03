@@ -2,6 +2,7 @@ package com.intendencia.gestion_morosidad_api.modules.gestion;
 
 import java.security.Principal;
 import com.intendencia.gestion_morosidad_api.modules.accion.dto.AccionResponse;
+import com.intendencia.gestion_morosidad_api.modules.auditoria.CambioAuditado;
 import com.intendencia.gestion_morosidad_api.modules.gestion.dto.GestionRequest;
 import com.intendencia.gestion_morosidad_api.modules.gestion.dto.GestionResponse;
 import jakarta.validation.Valid;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/gestiones")
@@ -58,8 +60,13 @@ public class GestionController {
     public ResponseEntity<GestionResponse> create(
             @Valid @RequestBody GestionRequest request, Principal principal
     ) {
+        GestionResponse gestion = gestionService.createGestion(request, principal.getName());
+        if (gestion != null && gestion.id() != null) {
+            CambioAuditado.registrar(null, Map.of("gestionId", gestion.id(),
+                    "deudaId", request.deudaId(), "accionId", request.accionId(), "resultado", request.resultado()));
+        }
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(gestionService.createGestion(request, principal.getName()));
+                .body(gestion);
     }
 }

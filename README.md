@@ -571,6 +571,33 @@ Los tokens emitidos antes de este cambio no traen `uid` y piden volver a iniciar
 navegador no impida volver a iniciar sesión.
 Este ajuste no requiere migracion de base de datos.
 
+## Auditoría de operaciones
+
+PostgreSQL guarda los eventos en `auditorias` desde la migración
+`V202612031200__auditorias.sql`. Se registran los inicios y cierres de sesión
+explícitos, las consultas autenticadas, las gestiones, las capturas de cartera y
+de grupos de seguimiento, las altas de usuarios, los cambios de permisos y de
+contraseña, los restablecimientos y otros cambios hechos por la API. Las
+exportaciones se identifican por tipo de planilla y por el formato entregado
+(XLSX o CSV). El cierre explícito se registra cuando la API recibe la solicitud
+con un token válido.
+
+`accion` identifica el tipo de evento, método, ruta y estado HTTP. Cuando corresponde,
+incluye identificadores del recurso y filtros. De los filtros de texto libre solo se
+conserva que se aplicaron. `valor_anterior` y `nuevo_valor` guardan como JSON los
+roles y el estado de usuario, los períodos de mora y de sincronización, y el estado
+de las acciones de gestión cuando cambian. En las altas de usuarios, gestiones y
+capturas registran los identificadores. Admiten `NULL` para los eventos sin esos
+valores. PostgreSQL completa `created_at` y `updated_at`
+al insertar, y actualiza `updated_at` si se modifica la fila. No se almacenan
+contraseñas, tokens ni el contenido de las solicitudes o descargas.
+
+El registro se consulta directamente en la base con los permisos correspondientes.
+Solo se registran respuestas exitosas. Un HTTP 202 de sincronización registra la
+solicitud aceptada. Si no se puede insertar un evento tras completarse la respuesta,
+la aplicación registra el error sin devolver una respuesta que induzca a repetir
+la operación.
+
 ## Crear acciones con segmento de mora
 
 En Configuracion > Acciones, Administrador puede crear una accion indicando nombre

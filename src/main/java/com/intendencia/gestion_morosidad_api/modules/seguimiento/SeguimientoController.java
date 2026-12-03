@@ -2,11 +2,13 @@ package com.intendencia.gestion_morosidad_api.modules.seguimiento;
 
 import static com.intendencia.gestion_morosidad_api.modules.seguimiento.SeguimientoDtos.*;
 
+import com.intendencia.gestion_morosidad_api.modules.auditoria.CambioAuditado;
 import com.intendencia.gestion_morosidad_api.shared.enums.OrigenDatos;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.security.Principal;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -64,6 +66,10 @@ public class SeguimientoController {
     @PostMapping("/grupos-seguimiento/{id}/capturas")
     @ResponseStatus(HttpStatus.CREATED)
     public CapturaGuardada guardarCaptura(@PathVariable Long id, Principal usuario) {
-        return service.guardarCaptura(id, usuario.getName());
+        var captura = service.guardarCaptura(id, usuario.getName());
+        if (captura != null && captura.id() != null) {
+            CambioAuditado.registrar(null, Map.of("capturaId", captura.id()));
+        }
+        return captura;
     }
 }
